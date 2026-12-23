@@ -89,11 +89,6 @@
         font-family: var(--body-font);
         line-height: 1.5;
         background: var(--color-bg);
-        background-image: url("/images/coffee-background.svg");
-        background-attachment: fixed;
-        background-repeat: no-repeat;
-        background-position: center center;
-        background-size: cover;
 
         color: var(--color-fg);
         -webkit-font-smoothing: antialiased;
@@ -106,5 +101,100 @@
     }
     h3 {
         font-family: var(--body-font);
+    }
+}
+
+@layer layout {
+    ht-stage,
+    ht-hero,
+    ht-mechanism,
+    ht-tide-table,
+    ht-footer,
+    ht-tide-curve {
+        display: block;
+    }
+
+    ht-stage {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+
+        & canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+    }
+
+    main,
+    ht-footer {
+        position: relative;
+        z-index: 2;
+        pointer-events: none;
+    }
+
+    main {
+        & a,
+        & button,
+        ht-footer a,
+        ht-footer button {
+            pointer-events: auto;
+        }
+    }
+
+    ht-depth-rail {
+        display: block;
+        position: fixed;
+        right: 2rem;
+        top: 12vh;
+        height: 76vh;
+        z-index: 5;
+        font-family: var(--mono-font);
+        font-size: 0.7rem;
+        color: var(--color-accent);
+    }
+
+    .depth-ticks {
+        position: relative;
+        height: 100%;
+        list-style: none;
+        padding: 0;
+    }
+
+    .tick {
+        position: absolute;
+        right: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .tick-line {
+        display: block;
+        width: 8px;
+        height: 1px;
+        background: currentColor;
+        opacity: 0.5;
+    }
+
+    .tick.is-major .tick-line {
+        width: 18px;
+        opacity: 1;
+    }
+
+    .depth-cursor {
+        position: absolute;
+        right: 0;
+        transform: translateY(-50%);
+        background: var(--color-bg);
+        border: 1px solid var(--color-accent);
+        padding: 2px 6px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
     }
 }
