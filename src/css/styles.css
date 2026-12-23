@@ -1,0 +1,110 @@
+@layer root, reset, base, layout, component, utilities;
+
+@font-face {
+    font-family: "Archivo";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/Archivo.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Recursive";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/Recursive.woff2") format("woff2");
+}
+@font-face {
+    font-family: "JetBrainsMono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("/fonts/JetBrainsMono.woff2") format("woff2");
+}
+
+@layer root {
+    :root {
+        --color-bg: #080e17;
+        --color-fg: #e2f8fc;
+        --color-primary: #193235;
+        --color-secondary: #205674;
+        --color-accent: #47bac9;
+
+        --title-font: "Archivo", sans-serif;
+        --body-font: "Recursive", sans-serif;
+        --mono-font: "JetBrainsMono", sans-serif;
+    }
+}
+
+@layer reset {
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
+
+    * {
+        margin: 0;
+    }
+
+    html {
+        scroll-behavior: smooth;
+        -webkit-text-size-adjust: 100%;
+        overflow-x: hidden;
+    }
+
+    img,
+    picture,
+    svg {
+        display: block;
+        max-width: 100%;
+    }
+
+    p,
+    h1,
+    h2,
+    h3 {
+        overflow-wrap: break-word;
+    }
+
+    a {
+        color: inherit;
+        text-decoration: none;
+    }
+
+    input,
+    button,
+    textarea,
+    select {
+        font: inherit;
+    }
+}
+
+@layer base {
+    body {
+        min-width: 100svw;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font-family: var(--body-font);
+        line-height: 1.5;
+        background: var(--color-bg);
+        background-image: url("/images/coffee-background.svg");
+        background-attachment: fixed;
+        background-repeat: no-repeat;
+        background-position: center center;
+        background-size: cover;
+
+        color: var(--color-fg);
+        -webkit-font-smoothing: antialiased;
+        overflow-x: clip;
+    }
+
+    h1,
+    h2 {
+        font-family: var(--title-font);
+    }
+    h3 {
+        font-family: var(--body-font);
+    }
+}
