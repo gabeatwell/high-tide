@@ -64,13 +64,14 @@ const fragmentShader = /* glsl */ `
 `;
 
 export class TideStage {
+    readonly watchGroup = new THREE.Group();
+
     private host: HTMLElement;
     private renderer: THREE.WebGLRenderer;
     private scene: THREE.Scene;
     private camera: THREE.PerspectiveCamera;
     private clock = new THREE.Clock();
 
-    private watchGroup = new THREE.Group();
     private water: THREE.Mesh;
     private waterUniforms: {
         uTime: { value: number };
@@ -85,6 +86,7 @@ export class TideStage {
 
     private targetWaterY = -2.2;
     private targetRotY = 0;
+    extraRotY = 0;
     private targetCamY = 0.8;
 
     private currentWaterY = -2.2;
@@ -208,7 +210,7 @@ export class TideStage {
         this.currentCamY += (this.targetCamY - this.currentCamY) * damp;
 
         this.water.position.y = this.currentWaterY;
-        this.watchGroup.rotation.y = this.currentRotY;
+        this.watchGroup.rotation.y = this.currentRotY + this.extraRotY;
         this.watchGroup.position.y =
             Math.sin(t * 0.8) * (this.reducedMotion ? 0 : 0.04);
 

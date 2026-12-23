@@ -3,7 +3,7 @@
 @font-face {
     font-family: "Archivo";
     font-style: normal;
-    font-weight: 400;
+    font-weight: 100 900;
     font-display: swap;
     src: url("/fonts/Archivo.woff2") format("woff2");
 }
@@ -17,7 +17,7 @@
 @font-face {
     font-family: "JetBrainsMono";
     font-style: normal;
-    font-weight: 400;
+    font-weight: 100 600;
     font-display: swap;
     src: url("/fonts/JetBrainsMono.woff2") format("woff2");
 }
@@ -33,6 +33,16 @@
         --title-font: "Archivo", sans-serif;
         --body-font: "Recursive", sans-serif;
         --mono-font: "JetBrainsMono", sans-serif;
+
+        /* Fluid type scale: min -> preferred (viewport-linked) -> max */
+        --fs-xs: clamp(0.65rem, 0.6rem + 0.2vw, 0.78rem);
+        --fs-sm: clamp(0.75rem, 0.7rem + 0.25vw, 0.88rem);
+        --fs-base: clamp(0.95rem, 0.88rem + 0.35vw, 1.15rem);
+        --fs-h2: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+        --fs-hero: clamp(4rem, 1.5rem + 16vw, 16rem);
+        --fs-footer: clamp(2.5rem, 1rem + 7.5vw, 7rem);
+
+        --page-pad: clamp(1.25rem, 4vw, 6rem);
     }
 }
 
@@ -87,9 +97,9 @@
         display: flex;
         flex-direction: column;
         font-family: var(--body-font);
+        font-size: var(--fs-base);
         line-height: 1.5;
         background: var(--color-bg);
-
         color: var(--color-fg);
         -webkit-font-smoothing: antialiased;
         overflow-x: clip;
@@ -99,6 +109,7 @@
     h2 {
         font-family: var(--title-font);
     }
+
     h3 {
         font-family: var(--body-font);
     }
@@ -132,64 +143,371 @@
         position: relative;
         z-index: 2;
         pointer-events: none;
-    }
 
-    main {
         & a,
-        & button,
-        ht-footer a,
-        ht-footer button {
+        & button {
             pointer-events: auto;
         }
     }
 
     ht-depth-rail {
-        display: block;
         position: fixed;
-        right: 2rem;
+        right: var(--page-pad);
         top: 12vh;
+        width: 5.5rem;
         height: 76vh;
         z-index: 5;
+        display: block;
         font-family: var(--mono-font);
-        font-size: 0.7rem;
+        font-size: var(--fs-xs);
+        color: var(--color-accent);
+
+        & .depth-ticks {
+            position: relative;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        & .tick {
+            position: absolute;
+            right: 0;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        & .tick-line {
+            display: block;
+            width: 8px;
+            height: 1px;
+            background: currentColor;
+            opacity: 0.5;
+        }
+
+        & .tick.is-major .tick-line {
+            width: 18px;
+            opacity: 1;
+        }
+
+        & .depth-cursor {
+            position: absolute;
+            right: 0;
+            transform: translateY(-50%);
+            padding: 2px 6px;
+            background: var(--color-bg);
+            border: 1px solid var(--color-accent);
+            white-space: nowrap;
+        }
+    }
+}
+
+@layer component {
+    .mono {
+        font-family: var(--mono-font);
+    }
+
+    .phase-tag {
+        display: block;
+        margin-bottom: 1rem;
+        font-family: var(--mono-font);
+        font-size: var(--fs-xs);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
         color: var(--color-accent);
     }
 
-    .depth-ticks {
-        position: relative;
-        height: 100%;
-        list-style: none;
-        padding: 0;
-    }
-
-    .tick {
-        position: absolute;
-        right: 0;
+    /* ---------- HERO ---------- */
+    .hero {
+        min-height: 100svh;
+        padding: 3rem var(--page-pad) 4rem;
         display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 2rem;
+
+        & .hero-meta {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem 1rem;
+            font-size: var(--fs-xs);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--color-accent);
+        }
+
+        & .hero-title {
+            margin-left: -0.05em;
+            font-family: var(--title-font);
+            font-size: var(--fs-hero);
+            font-weight: 800;
+            line-height: 0.84;
+            letter-spacing: -0.04em;
+            text-transform: uppercase;
+            color: var(--color-secondary);
+            text-shadow: 0 0 5px var(--color-fg);
+            user-select: none;
+            mix-blend-mode: exclusion;
+        }
+
+        & .hero-bottom {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 2rem;
+            font-size: var(--fs-base);
+
+            & p {
+                font-size: var(--fs-base);
+            }
+
+            @media (max-width: 900px) {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            & .hero-hud {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 0.25rem;
+                padding: 0.75rem 1rem;
+                background: color-mix(
+                    in srgb,
+                    var(--color-bg) 75%,
+                    transparent
+                );
+                border: 1px solid
+                    color-mix(in srgb, var(--color-accent) 40%, transparent);
+                backdrop-filter: blur(6px);
+
+                @media (max-width: 900px) {
+                    align-items: flex-start;
+                }
+
+                & .hud-label {
+                    font-size: var(--fs-xs);
+                    letter-spacing: 0.14em;
+                    color: var(--color-accent);
+                }
+
+                & strong {
+                    font-size: clamp(1rem, 0.9rem + 0.5vw, 1.35rem);
+                    font-weight: 400;
+                }
+            }
+        }
+    }
+
+    /* ---------- MECHANISM ---------- */
+    .mechanism {
+        padding: 10vh var(--page-pad) 20vh;
+
+        & .panel {
+            max-width: 26rem;
+            margin-bottom: 38vh;
+            padding: clamp(1.25rem, 2.5vw, 1.75rem);
+            background: color-mix(in srgb, var(--color-bg) 80%, transparent);
+            border: 1px solid
+                color-mix(in srgb, var(--color-accent) 22%, transparent);
+            backdrop-filter: blur(10px);
+
+            &.panel--right {
+                margin-left: auto;
+                margin-right: 5rem;
+
+                @media (max-width: 900px) {
+                    margin-right: 0;
+                }
+            }
+
+            & h2 {
+                margin-bottom: 0.85rem;
+                font-family: var(--title-font);
+                font-size: var(--fs-h2);
+                line-height: 1.1;
+                letter-spacing: -0.02em;
+            }
+
+            & p:not(.mono) {
+                font-size: var(--fs-base);
+                line-height: 1.6;
+                color: color-mix(in srgb, var(--color-fg) 82%, transparent);
+            }
+
+            & .live {
+                margin-top: 1.25rem;
+                padding-top: 0.75rem;
+                border-top: 1px solid var(--color-primary);
+                font-size: var(--fs-xs);
+                letter-spacing: 0.1em;
+                color: var(--color-accent);
+            }
+        }
+    }
+
+    /* ---------- TIDE TABLE + CURVE ---------- */
+    .tide-section {
+        margin: 0 var(--page-pad) 15vh;
+        padding: clamp(1.25rem, 3.5vw, 3rem);
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(1.5rem, 4vw, 4rem);
         align-items: center;
-        gap: 0.5rem;
+        background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+        border: 1px solid var(--color-primary);
+        backdrop-filter: blur(12px);
+
+        @media (max-width: 900px) {
+            grid-template-columns: 1fr;
+        }
+
+        & .tide-copy {
+            & h2 {
+                margin-bottom: 0.85rem;
+                font-family: var(--title-font);
+                font-size: var(--fs-h2);
+                line-height: 1.1;
+                letter-spacing: -0.02em;
+            }
+
+            & .mono:not(.phase-tag) {
+                font-size: var(--fs-xs);
+                line-height: 1.7;
+                letter-spacing: 0.08em;
+                color: color-mix(in srgb, var(--color-fg) 65%, transparent);
+            }
+        }
+
+        & .tide-table {
+            width: 100%;
+            margin-top: 1.5rem;
+            border-collapse: collapse;
+            font-size: var(--fs-sm);
+
+            & td {
+                padding: 0.75rem 0.5rem 0.75rem 0;
+                border-bottom: 1px solid var(--color-primary);
+                opacity: 0.45;
+                transition:
+                    opacity 0.3s ease,
+                    color 0.3s ease;
+            }
+
+            & tr.is-active td {
+                opacity: 1;
+                color: var(--color-accent);
+            }
+        }
+
+        & .tide-chart {
+            min-width: 0;
+            padding: 1rem;
+            background: rgba(8, 14, 23, 0.5);
+            border: 1px solid var(--color-primary);
+
+            & .tide-svg {
+                width: 100%;
+                height: auto;
+                max-height: 240px;
+                overflow: visible;
+            }
+
+            & .curve-line {
+                fill: none;
+                stroke: var(--color-accent);
+                stroke-width: 2;
+            }
+
+            & .datum-line {
+                stroke: var(--color-secondary);
+                stroke-width: 1;
+                stroke-dasharray: 4 6;
+            }
+
+            & .curve-dot {
+                fill: var(--color-fg);
+                stroke: var(--color-accent);
+                stroke-width: 3;
+            }
+
+            & .chart-labels {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 0.75rem;
+                font-size: var(--fs-xs);
+                letter-spacing: 0.08em;
+                color: var(--color-accent);
+            }
+        }
     }
 
-    .tick-line {
-        display: block;
-        width: 8px;
-        height: 1px;
-        background: currentColor;
-        opacity: 0.5;
+    /* ---------- FOOTER ---------- */
+    .footer {
+        min-height: 90svh;
+        padding: 4rem var(--page-pad);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 1.5rem;
+        text-align: center;
+        background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+
+        & .mono {
+            font-size: var(--fs-sm);
+            letter-spacing: 0.14em;
+            color: var(--color-accent);
+        }
+
+        & h2 {
+            font-size: var(--fs-footer);
+            line-height: 0.95;
+            letter-spacing: -0.03em;
+        }
+
+        & .back-top {
+            pointer-events: auto;
+            margin-top: 1rem;
+            padding: 0.85rem 1.5rem;
+            background: transparent;
+            border: 1px solid var(--color-accent);
+            color: var(--color-fg);
+            font-size: var(--fs-xs);
+            letter-spacing: 0.12em;
+            cursor: pointer;
+            transition:
+                background 0.25s ease,
+                color 0.25s ease;
+
+            &:hover {
+                background: var(--color-accent);
+                color: var(--color-bg);
+            }
+        }
     }
 
-    .tick.is-major .tick-line {
-        width: 18px;
-        opacity: 1;
-    }
+    /* ---------- DEPTH RAIL LABELS ---------- */
+    ht-depth-rail {
+        & .depth-header,
+        & .depth-coords {
+            position: absolute;
+            right: 0;
+            font-size: var(--fs-xs);
+            letter-spacing: 0.08em;
+            line-height: 1.4;
+            color: color-mix(in srgb, var(--color-accent) 75%, transparent);
+        }
 
-    .depth-cursor {
-        position: absolute;
-        right: 0;
-        transform: translateY(-50%);
-        background: var(--color-bg);
-        border: 1px solid var(--color-accent);
-        padding: 2px 6px;
+        & .depth-header {
+            top: -3rem;
+        }
+
+        & .depth-coords {
+            bottom: -3rem;
+        }
     }
 }
 
