@@ -8,6 +8,7 @@ export class HtHero extends HTMLElement {
         this.innerHTML = `
             <section class="hero">
                 <div class="hero-meta mono">
+                    <img src="/logos/logo.svg" alt="HighTide logo" width="60" height="60" />
                     <span>HT—01 / HALFTIDE</span>
                     <span>51°59′N 004°07′E</span>
                 </div>

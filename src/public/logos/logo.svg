@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+    <circle cx="32" cy="32" r="29" stroke="#e2f8fc" stroke-width="2.5"/>
+    <!-- Bezel ticks (12, 3, 6, 9 o'clock) -->
+    <path d="M32 3v7M32 54v7M3 32h7M54 32h7" stroke="#e2f8fc" stroke-width="2" stroke-linecap="square"/>
+    <!-- Tidal wave crest -->
+    <path d="M13 37c6-11 12-11 18-2 6 9 12 9 20-4" stroke="#47bac9" stroke-width="3" stroke-linecap="round"/>
+    <path d="M15 44c5-6 10-6 15-1 5 5 11 5 18-3" stroke="#47bac9" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+</svg>
