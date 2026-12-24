@@ -58,7 +58,6 @@
     }
 
     html {
-        scroll-behavior: smooth;
         -webkit-text-size-adjust: 100%;
         overflow-x: hidden;
     }
@@ -541,11 +540,5 @@
         & .depth-coords {
             bottom: -3rem;
         }
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    html {
-        scroll-behavior: auto;
     }
 }

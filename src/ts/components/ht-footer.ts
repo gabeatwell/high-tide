@@ -1,3 +1,5 @@
+import { lenis } from "../lib/scroll";
+
 export class HtFooter extends HTMLElement {
     connectedCallback() {
         this.innerHTML = `
@@ -8,7 +10,7 @@ export class HtFooter extends HTMLElement {
             </footer>`;
 
         this.querySelector(".back-top")?.addEventListener("click", () => {
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            lenis.scrollTo(0);
         });
     }
 }

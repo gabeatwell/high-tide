@@ -1,5 +1,6 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import "lenis/dist/lenis.css";
 
 import "./components/ht-preloader";
 import "./components/ht-stage";
@@ -10,6 +11,7 @@ import "./components/ht-tide-table";
 import "./components/ht-footer";
 
 import { setTideProgress } from "./lib/tide";
+import { lenis } from "./lib/scroll";
 import type { HtStage } from "./components/ht-stage";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -17,9 +19,12 @@ gsap.registerPlugin(ScrollTrigger);
 const host = document.querySelector<HtStage>("ht-stage")!;
 const stage = host.getStage();
 
+lenis.stop();
+
 window.addEventListener(
     "ht:reveal",
     () => {
+        lenis.start();
         const { children } = stage.watchGroup;
         const model = children[children.length - 1];
         if (!model) return; // load failed — nothing to animate
