@@ -13,7 +13,7 @@ export class HtHero extends HTMLElement {
                     <span>HT—01 / HALFTIDE</span>
                     <span>51°59′N 004°07′E</span>
                 </div>
-                <h1 class="hero-title">HIGH<br>TIDE</h1>
+                <h1 class="hero-title"><span>HIGH</span><br>TIDE</h1>
                 <div class="hero-bottom">
                     <p>Tidal kinetic diver. Wound by the sea,<br>not by your wrist.</p>
                     <div class="hero-hud mono">

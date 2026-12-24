@@ -88,6 +88,17 @@ export class TideStage {
     private keyLight: THREE.DirectionalLight;
     private fog: THREE.FogExp2;
 
+    private cursorLight: THREE.PointLight;
+    private pointer = new THREE.Vector2();
+    private pointerTarget = new THREE.Vector2();
+
+    private onPointerMove = (e: PointerEvent) => {
+        this.pointerTarget.set(
+            (e.clientX / window.innerWidth) * 2 - 1,
+            (e.clientY / window.innerHeight) * 2 - 1,
+        );
+    };
+
     private targetWaterY = -2.2;
     private targetRotY = 0;
     extraRotY = 0;
@@ -107,6 +118,7 @@ export class TideStage {
     private async loadWatch(url: string) {
         const loader = new GLTFLoader();
         loader.setMeshoptDecoder(MeshoptDecoder);
+
         try {
             const gltf = await new Promise<GLTF>((resolve, reject) => {
                 loader.load(
@@ -126,6 +138,7 @@ export class TideStage {
             });
 
             const model = gltf.scene;
+
             const box = new THREE.Box3().setFromObject(model);
             const size = box.getSize(new THREE.Vector3()).length() || 1;
             const scale = 4 / size;
@@ -196,6 +209,13 @@ export class TideStage {
         rimLight.position.set(-5, 2, -4);
         this.scene.add(rimLight);
 
+        this.cursorLight = new THREE.PointLight(0xdff6ff, 45, 14, 2);
+        this.cursorLight.position.set(0, 1.6, 4.5);
+        this.scene.add(this.cursorLight);
+        window.addEventListener("pointermove", this.onPointerMove, {
+            passive: true,
+        });
+
         this.scene.add(this.watchGroup);
         this.ready = this.loadWatch("/models/dive-watch-opt.glb");
         // loadWatch reports failure through setModelLoad; swallow the rejection here so
@@ -243,6 +263,17 @@ export class TideStage {
         this.waterUniforms.uTime.value = t;
 
         const damp = this.reducedMotion ? 1 : 1 - Math.exp(-4.5 * dt);
+
+        this.pointer.lerp(
+            this.pointerTarget,
+            this.reducedMotion ? 1 : 1 - Math.exp(-3 * dt),
+        );
+        const drift = this.reducedMotion ? 0 : 1;
+        this.cursorLight.position.set(
+            this.pointer.x * 5.5 + Math.sin(t * 0.35) * 0.7 * drift,
+            1.6 - this.pointer.y * 3.4 + Math.cos(t * 0.27) * 0.45 * drift,
+            4.5 + this.pointer.x * 1.2,
+        );
 
         this.currentWaterY += (this.targetWaterY - this.currentWaterY) * damp;
         this.currentRotY += (this.targetRotY - this.currentRotY) * damp;

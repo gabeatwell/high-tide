@@ -21,6 +21,13 @@
     font-display: swap;
     src: url("/fonts/JetBrainsMono.woff2") format("woff2");
 }
+@font-face {
+    font-family: "YesevaOne";
+    font-style: normal;
+    font-weight: 100 600;
+    font-display: swap;
+    src: url("/fonts/YesevaOne-Regular.woff2") format("woff2");
+}
 
 @layer root {
     :root {
@@ -33,6 +40,7 @@
         --title-font: "Archivo", sans-serif;
         --body-font: "Recursive", sans-serif;
         --mono-font: "JetBrainsMono", sans-serif;
+        --serif-font: "YesevaOne", serif;
 
         /* Fluid type scale: min -> preferred (viewport-linked) -> max */
         --fs-xs: clamp(0.65rem, 0.6rem + 0.2vw, 0.78rem);
@@ -282,6 +290,10 @@
             text-shadow: 0 0 5px var(--color-fg);
             user-select: none;
             mix-blend-mode: exclusion;
+
+            & span {
+                font-family: var(--serif-font);
+            }
         }
 
         & .hero-bottom {
@@ -512,33 +524,155 @@
             cursor: pointer;
             transition:
                 background 0.25s ease,
-                color 0.25s ease;
+                color 0.25s ease,
+                letter-spacing 0.25s ease,
+                border-color 0.25s ease,
+                box-shadow 0.25s ease;
 
-            &:hover {
-                background: var(--color-accent);
-                color: var(--color-bg);
+            @media (hover: hover) {
+                &:hover {
+                    background: var(--color-accent);
+                    color: var(--color-bg);
+                    letter-spacing: 0.2em;
+                    box-shadow: 0 0 24px -6px var(--color-accent);
+                }
+            }
+
+            &:active {
+                background: color-mix(in srgb, var(--color-accent) 85%, white);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--color-fg);
+                outline-offset: 4px;
             }
         }
     }
 
     /* ---------- DEPTH RAIL LABELS ---------- */
     ht-depth-rail {
-        & .depth-header,
-        & .depth-coords {
+        position: fixed;
+        right: max(var(--page-pad), env(safe-area-inset-right, 0px));
+        top: 50%;
+        translate: 0 -50%;
+        width: min(5.5rem, 20vw);
+        height: min(72vh, 34rem);
+        z-index: 5;
+        display: block;
+        pointer-events: none;
+        font-family: var(--mono-font);
+        font-size: var(--fs-xs);
+        color: var(--color-accent);
+
+        & .depth-ticks {
+            position: relative;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+
+            &::before {
+                content: "";
+                position: absolute;
+                inset-block: 0;
+                right: 0;
+                width: 1px;
+                background: color-mix(
+                    in srgb,
+                    var(--color-accent) 25%,
+                    transparent
+                );
+            }
+        }
+
+        & .tick {
             position: absolute;
             right: 0;
-            font-size: var(--fs-xs);
-            letter-spacing: 0.08em;
-            line-height: 1.4;
-            color: color-mix(in srgb, var(--color-accent) 75%, transparent);
+            translate: 0 -50%;
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: center;
+            gap: 0.4rem;
+            pointer-events: auto;
         }
 
-        & .depth-header {
-            top: -3rem;
+        & .tick-line {
+            display: block;
+            width: 6px;
+            height: 1px;
+            background: currentColor;
+            opacity: 0.5;
+            transition:
+                width 0.25s ease,
+                opacity 0.25s ease,
+                background 0.25s ease;
         }
 
-        & .depth-coords {
-            bottom: -3rem;
+        & .tick.is-major .tick-line {
+            width: 14px;
+            opacity: 0.9;
+        }
+
+        & .tick-label {
+            transition:
+                color 0.25s ease,
+                letter-spacing 0.25s ease;
+        }
+
+        & .depth-cursor {
+            position: absolute;
+            right: 0;
+            translate: 0 -50%;
+            padding: 2px 6px;
+            background: var(--color-bg);
+            border: 1px solid var(--color-accent);
+            white-space: nowrap;
+            transition: top 0.12s linear;
+        }
+
+        @media (hover: hover) {
+            & .tick:hover {
+                color: var(--color-fg);
+            }
+
+            & .tick:hover .tick-line {
+                width: 24px;
+                opacity: 1;
+                background: var(--color-fg);
+            }
+
+            & .tick:hover .tick-label {
+                letter-spacing: 0.12em;
+            }
+        }
+
+        @media (width <= 990px) {
+            right: max(0.75rem, env(safe-area-inset-right, 0px));
+            width: 2.5rem;
+            height: min(56vh, 24rem);
+
+            & .tick-label,
+            & .depth-header,
+            & .depth-coords {
+                display: none;
+            }
+        }
+
+        @media (width <= 768px) {
+            height: min(62vh, 22rem);
+
+            & .depth-readout {
+                display: none; /* hero HUD already shows the depth value */
+            }
+
+            & .depth-cursor {
+                width: 14px;
+                height: 2px;
+                padding: 0;
+                border: 0;
+                background: var(--color-accent);
+                box-shadow: 0 0 10px var(--color-accent);
+            }
         }
     }
 }

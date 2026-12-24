@@ -1,21 +1,24 @@
 import { onTide } from "../lib/tide";
 
+const MAX_DEPTH_M = 8;
+const TICK_STEP_M = 0.5;
+
 export class HtDepthRail extends HTMLElement {
     private unsub?: () => void;
 
     connectedCallback() {
-        // generate fixed depth ticks from 0m down to -8m (every 0.5m)
-        const ticks = Array.from({ length: 17 }, (_, i) => {
-            const depth = (i * 0.5).toFixed(1);
-            const major = i % 2 === 0;
-            return `<li class="tick ${major ? "is-major" : ""}" style="top:${(i / 16) * 100}%">
+        const count = Math.round(MAX_DEPTH_M / TICK_STEP_M);
+        const ticks = Array.from({ length: count + 1 }, (_, i) => {
+            const depth = i * TICK_STEP_M;
+            const major = depth % 2 === 0;
+            return `<li class="tick ${major ? "is-major" : ""}" style="top:${((i / count) * 100).toFixed(2)}%">
                 <span class="tick-line"></span>
-                ${major ? `<span class="tick-label">-${depth}m</span>` : ""}
+                ${major ? `<span class="tick-label">${depth === 0 ? "0" : `-${depth.toFixed(0)}m`}</span>` : ""}
             </li>`;
         }).join("");
 
         this.innerHTML = `
-            <aside class="depth-rail" aria-label="Live depth gauge">
+            <aside class="depth-rail" aria-hidden="true">
                 <div class="depth-header">DATUM<br>MSL</div>
                 <ol class="depth-ticks">${ticks}</ol>
                 <div class="depth-cursor">
@@ -28,7 +31,8 @@ export class HtDepthRail extends HTMLElement {
         const readout = this.querySelector<HTMLElement>(".depth-readout")!;
 
         this.unsub = onTide((t) => {
-            cursor.style.top = `${t.level * 100}%`;
+            const pct = Math.min(Math.max(t.depthM / MAX_DEPTH_M, 0), 1) * 100;
+            cursor.style.top = `${pct.toFixed(2)}%`;
             readout.textContent = `-${t.depthM.toFixed(2)}m`;
         });
     }
