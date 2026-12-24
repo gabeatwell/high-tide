@@ -4,6 +4,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 const vertexShader = /* glsl */ `
     uniform float uTime;
@@ -72,6 +76,7 @@ export class TideStage {
 
     private host: HTMLElement;
     private renderer: THREE.WebGLRenderer;
+    private composer: EffectComposer;
     private scene: THREE.Scene;
     private camera: THREE.PerspectiveCamera;
     private clock = new THREE.Clock();
@@ -168,7 +173,7 @@ export class TideStage {
 
         this.renderer = new THREE.WebGLRenderer({
             antialias: true,
-            alpha: true,
+            alpha: false,
         });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         this.renderer.setSize(
@@ -178,6 +183,7 @@ export class TideStage {
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.15;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.setClearColor(this.fogAbove, 1);
         host.appendChild(this.renderer.domElement);
 
         this.scene = new THREE.Scene();
@@ -193,11 +199,39 @@ export class TideStage {
         );
         this.camera.position.set(0, 0.8, 8.5);
 
+        // ---- post-processing: subtle HDR bloom ----
+        this.composer = new EffectComposer(this.renderer);
+
+        // WebGLRenderer's antialias doesn't apply to off-screen render targets,
+        // so keep MSAA on both composer buffers
+        this.composer.renderTarget1.samples = 4;
+        this.composer.renderTarget2.samples = 4;
+
+        this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+        const lowPower = window.matchMedia("(pointer: coarse)").matches;
+        if (!lowPower) {
+            this.composer.addPass(
+                new UnrealBloomPass(
+                    new THREE.Vector2(1, 1), // real size set by setSize()
+                    0.0015, // strength — keep this low for "subtle"
+                    0.05, // radius
+                    0.15, // threshold: only HDR highlights (speculars) bloom
+                ),
+            );
+        }
+
+        // OutputPass applies renderer.toneMapping (ACES) + exposure + sRGB,
+        // so colour stays identical to the direct render
+        this.composer.addPass(new OutputPass());
+        // ----------------------------------
+
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         this.scene.environment = pmrem.fromScene(
             new RoomEnvironment(),
             0.04,
         ).texture;
+        this.scene.environmentIntensity = 0.7;
         pmrem.dispose();
 
         this.scene.add(new THREE.HemisphereLight(0xe2f8fc, 0x193235, 0.8));
@@ -209,8 +243,8 @@ export class TideStage {
         rimLight.position.set(-5, 2, -4);
         this.scene.add(rimLight);
 
-        this.cursorLight = new THREE.PointLight(0xdff6ff, 45, 14, 2);
-        this.cursorLight.position.set(0, 1.6, 4.5);
+        this.cursorLight = new THREE.PointLight(0x6f7a80, 10, 14, 2);
+        this.cursorLight.position.set(0, 1.6, 9.5);
         this.scene.add(this.cursorLight);
         window.addEventListener("pointermove", this.onPointerMove, {
             passive: true,
@@ -304,7 +338,8 @@ export class TideStage {
             submerge,
         );
 
-        this.renderer.render(this.scene, this.camera);
+        // this.renderer.render(this.scene, this.camera);
+        this.composer.render();
     }
 
     private onResize = () => {
@@ -313,5 +348,6 @@ export class TideStage {
         this.camera.aspect = w / h;
         this.camera.updateProjectionMatrix();
         this.renderer.setSize(w, h);
+        this.composer.setSize(w, h);
     };
 }
