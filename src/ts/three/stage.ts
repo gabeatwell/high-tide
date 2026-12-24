@@ -1,5 +1,8 @@
 import * as THREE from "three";
+import { setModelLoad } from "../lib/model";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 const vertexShader = /* glsl */ `
@@ -65,6 +68,7 @@ const fragmentShader = /* glsl */ `
 
 export class TideStage {
     readonly watchGroup = new THREE.Group();
+    readonly ready: Promise<void>;
 
     private host: HTMLElement;
     private renderer: THREE.WebGLRenderer;
@@ -99,6 +103,49 @@ export class TideStage {
     private fogBelow = new THREE.Color("#193235");
     private lightAbove = new THREE.Color("#ffffff");
     private lightBelow = new THREE.Color("#47bac9");
+
+    private async loadWatch(url: string) {
+        const loader = new GLTFLoader();
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        try {
+            const gltf = await new Promise<GLTF>((resolve, reject) => {
+                loader.load(
+                    url,
+                    resolve,
+                    (ev) => {
+                        const total = ev.lengthComputable ? ev.total : 0;
+                        // gzip/brotli: total may be the compressed size, so clamp
+                        const ratio =
+                            total > 0 ? Math.min(ev.loaded / total, 1) : null;
+                        setModelLoad({
+                            ratio: ratio === null ? null : ratio * 0.9,
+                        });
+                    },
+                    reject,
+                );
+            });
+
+            const model = gltf.scene;
+            const box = new THREE.Box3().setFromObject(model);
+            const size = box.getSize(new THREE.Vector3()).length() || 1;
+            const scale = 4 / size;
+            model.scale.setScalar(scale);
+            model.position.sub(
+                box.getCenter(new THREE.Vector3()).multiplyScalar(scale),
+            );
+            this.watchGroup.add(model);
+
+            await new Promise<void>((resolve) => {
+                requestAnimationFrame(() => resolve());
+            });
+
+            setModelLoad({ ratio: 1, done: true });
+        } catch (error) {
+            console.error("[TideStage] model failed to load", error);
+            setModelLoad({ ratio: 1, done: true, error: error as Error });
+            throw error;
+        }
+    }
 
     constructor(host: HTMLElement) {
         this.host = host;
@@ -150,18 +197,10 @@ export class TideStage {
         this.scene.add(rimLight);
 
         this.scene.add(this.watchGroup);
-        new GLTFLoader().load("/models/dive-watch.glb", (gltf) => {
-            const model = gltf.scene;
-            const box = new THREE.Box3().setFromObject(model);
-            const size = box.getSize(new THREE.Vector3()).length() || 1;
-            const scale = 4 / size;
-            model.scale.setScalar(scale);
-            const center = box
-                .getCenter(new THREE.Vector3())
-                .multiplyScalar(scale);
-            model.position.sub(center);
-            this.watchGroup.add(model);
-        });
+        this.ready = this.loadWatch("/models/dive-watch-opt.glb");
+        // loadWatch reports failure through setModelLoad; swallow the rejection here so
+        // the fire-and-forget call never triggers "Unhandled promise rejection"
+        this.ready.catch(() => {});
 
         const waterGeo = new THREE.PlaneGeometry(50, 50, 140, 140);
         waterGeo.rotateX(-Math.PI / 2);

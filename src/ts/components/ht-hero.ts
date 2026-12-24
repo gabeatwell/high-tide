@@ -3,6 +3,7 @@ import { onTide } from "../lib/tide";
 
 export class HtHero extends HTMLElement {
     private unsub?: () => void;
+    private onReveal?: () => void;
 
     connectedCallback() {
         this.innerHTML = `
@@ -27,20 +28,45 @@ export class HtHero extends HTMLElement {
             hudVal.textContent = `${t.depthM.toFixed(2)} m`;
         });
 
-        gsap.from(
-            this.querySelectorAll(".hero-title, .hero-meta, .hero-bottom"),
-            {
-                y: 40,
-                autoAlpha: 0,
+        const targets = this.querySelectorAll(
+            ".hero-title, .hero-meta, .hero-bottom",
+        );
+        const reducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches;
+
+        const play = () => {
+            if (reducedMotion) {
+                gsap.set(targets, { autoAlpha: 1, y: 0 });
+                return;
+            }
+            gsap.to(targets, {
+                y: 0,
+                autoAlpha: 1,
                 duration: 1.2,
                 stagger: 0.12,
                 ease: "power3.out",
-            },
-        );
+            });
+        };
+
+        if (reducedMotion) {
+            play();
+            return;
+        }
+
+        // hidden immediately so nothing flashes before the preloader clears
+        gsap.set(targets, { y: 40, autoAlpha: 0 });
+
+        this.onReveal = play;
+        window.addEventListener("ht:reveal", play, { once: true });
     }
 
     disconnectedCallback() {
         this.unsub?.();
+
+        if (this.onReveal) {
+            window.removeEventListener("ht:reveal", this.onReveal);
+        }
     }
 }
 

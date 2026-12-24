@@ -59,9 +59,17 @@
         </script>
 
         <meta name="theme-color" content="#080e17" />
+        <link
+            rel="preload"
+            href="/models/dive-watch-opt.glb"
+            as="fetch"
+            crossorigin="anonymous"
+            fetchpriority="high"
+        />
         <link rel="stylesheet" href="./css/styles.css" />
     </head>
     <body>
+        <ht-preloader></ht-preloader>
         <ht-stage></ht-stage>
 
         <ht-depth-rail></ht-depth-rail>

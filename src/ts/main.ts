@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import "./components/ht-preloader";
 import "./components/ht-stage";
 import "./components/ht-depth-rail";
 import "./components/ht-hero";
@@ -15,6 +16,31 @@ gsap.registerPlugin(ScrollTrigger);
 
 const host = document.querySelector<HtStage>("ht-stage")!;
 const stage = host.getStage();
+
+window.addEventListener(
+    "ht:reveal",
+    () => {
+        const { children } = stage.watchGroup;
+        const model = children[children.length - 1];
+        if (!model) return; // load failed — nothing to animate
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+            return;
+
+        const s = model.scale.x;
+        const baseY = model.position.y;
+        gsap.fromTo(
+            model.scale,
+            { x: s * 0.85, y: s * 0.85, z: s * 0.85 },
+            { x: s, y: s, z: s, duration: 1.1, ease: "power3.out" },
+        );
+        gsap.fromTo(
+            model.position,
+            { y: baseY - 0.5 },
+            { y: baseY, duration: 1.1, ease: "power3.out" },
+        );
+    },
+    { once: true },
+);
 
 setTideProgress(0);
 
