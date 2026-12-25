@@ -42,7 +42,7 @@
         --mono-font: "JetBrainsMono", sans-serif;
         --serif-font: "YesevaOne", serif;
 
-        /* Fluid type scale: min -> preferred (viewport-linked) -> max */
+        /* type scale: min -> preferred (viewport-linked) -> max */
         --fs-xs: clamp(0.65rem, 0.6rem + 0.2vw, 0.78rem);
         --fs-sm: clamp(0.75rem, 0.7rem + 0.25vw, 0.88rem);
         --fs-base: clamp(0.95rem, 0.88rem + 0.35vw, 1.15rem);
@@ -300,7 +300,7 @@
 
         & .hero-meta {
             display: flex;
-            justify-content: space-between;
+            justify-content: space-evenly;
             align-items: center;
             flex-wrap: wrap;
             gap: 0.5rem 1rem;
@@ -310,8 +310,19 @@
             color: var(--color-accent);
 
             & .company-logo {
-                inline-size: clamp(3.5rem, 6vw, 7rem);
-                block-size: clamp(3.5rem, 6vw, 7rem);
+                inline-size: clamp(5.5rem, 9vw, 10rem);
+                block-size: clamp(5.5rem, 9vw, 10rem);
+            }
+
+            & .mobile-grouping {
+                display: flex;
+                /*justify-content: space-between;*/
+                gap: 3rem;
+
+                @media (width <= 768px) {
+                    gap: 2rem;
+                    justify-content: space-around;
+                }
             }
         }
 
@@ -329,6 +340,7 @@
             mix-blend-mode: exclusion;
 
             & span {
+                color: var(--color-accent);
                 font-family: var(--serif-font);
             }
         }
@@ -342,6 +354,8 @@
 
             & p {
                 font-size: var(--fs-base);
+                text-shadow: 0 0 3px var(--color-bg);
+                text-transform: lowercase;
             }
 
             @media (max-width: 900px) {

@@ -10,8 +10,10 @@ export class HtHero extends HTMLElement {
             <section class="hero">
                 <div class="hero-meta mono">
                     <img class="company-logo" src="/logos/ht-logo.webp" alt="HighTide logo" width="60" height="60" />
-                    <span>HT—01 / HALFTIDE</span>
-                    <span>51°59′N 004°07′E</span>
+                    <div class="mobile-grouping">
+                        <span>HT—01 / HALFTIDE</span>
+                        <span>51°59′N 004°07′E</span>
+                    </div>
                 </div>
                 <h1 class="hero-title"><span>HIGH</span><br>TIDE</h1>
                 <div class="hero-bottom">
