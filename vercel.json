@@ -1,8 +1,9 @@
 {
     "headers": [
         {
-            "source": "/models/(.*)",
+            "source": "/models/dive-watch-opt.glb",
             "headers": [
+                { "key": "X-File-Size", "value": "286640" },
                 {
                     "key": "Cache-Control",
                     "value": "public, max-age=86400, stale-while-revalidate=604800"
