@@ -116,7 +116,7 @@ export class TideStage {
 
     private deepColorAbove = new THREE.Color("#205674");
     private fogAbove = new THREE.Color("#080e17");
-    private fogBelow = new THREE.Color("#193235");
+    private fogBelow = new THREE.Color("#080e17");
     private lightAbove = new THREE.Color("#ffffff");
     private lightBelow = new THREE.Color("#47bac9");
 
@@ -183,7 +183,7 @@ export class TideStage {
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.15;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-        this.renderer.setClearColor(this.fogAbove, 1);
+        this.renderer.setClearColor(0x000000, 0);
         host.appendChild(this.renderer.domElement);
 
         this.scene = new THREE.Scene();

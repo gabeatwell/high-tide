@@ -98,6 +98,11 @@
 }
 
 @layer base {
+    html,
+    body {
+        background: var(--color-bg);
+    }
+
     body {
         min-width: 100svw;
         min-height: 100vh;
@@ -106,7 +111,6 @@
         font-family: var(--body-font);
         font-size: var(--fs-base);
         line-height: 1.5;
-        background: var(--color-bg);
         color: var(--color-fg);
         -webkit-font-smoothing: antialiased;
         overflow-x: clip;
