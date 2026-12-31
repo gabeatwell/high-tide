@@ -1,5 +1,7 @@
 # HighTide
 
+[high tide](https://high-tide-watches.vercel.app)
+
 A single-page product site for the **Halftide HT-01**, a tidal kinetic dive watch. The page is a scroll-driven 3D experience: the waterline rises with your scroll position, the watch is revealed as the tide comes in, and every readout on the page responds to the simulated tidal cycle.
 
 ## The company

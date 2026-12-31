@@ -44,20 +44,29 @@ export class HtTideTable extends HTMLElement {
         const clock = this.querySelector(".js-clock")!;
         const rows = this.querySelectorAll("tr");
 
+        let lastClock = "";
+        let lastRow = -1;
         this.unsub = onTide((t) => {
             const x = t.progress * W;
             const y = H / 2 - tideCurveAt(t.hour) * (H * 0.38);
-            dot.setAttribute("cx", String(x));
-            dot.setAttribute("cy", String(y));
+            dot.setAttribute("cx", x.toFixed(1));
+            dot.setAttribute("cy", y.toFixed(1));
 
             const hh = String(Math.floor(t.hour)).padStart(2, "0");
             const mm = String(Math.floor((t.hour % 1) * 60)).padStart(2, "0");
-            clock.textContent = `${hh}:${mm}`;
+            const clockText = `${hh}:${mm}`;
+            if (clockText !== lastClock) {
+                lastClock = clockText;
+                clock.textContent = clockText;
+            }
 
             const active = t.progress < 0.25 || t.progress > 0.75 ? 0 : 1;
-            rows.forEach((r, i) =>
-                r.classList.toggle("is-active", i === active),
-            );
+            if (active !== lastRow) {
+                lastRow = active;
+                rows.forEach((r, i) =>
+                    r.classList.toggle("is-active", i === active),
+                );
+            }
         });
     }
 

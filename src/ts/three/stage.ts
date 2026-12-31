@@ -70,30 +70,70 @@ const fragmentShader = /* glsl */ `
     }
 `;
 
-export class TideStage {
-    readonly watchGroup = new THREE.Group();
-    readonly ready: Promise<void>;
+export type Quality = "full" | "lite" | "static";
 
-    private host: HTMLElement;
-    private renderer: THREE.WebGLRenderer;
-    private composer: EffectComposer;
-    private scene: THREE.Scene;
-    private camera: THREE.PerspectiveCamera;
-    private clock = new THREE.Clock();
+function probeRendererName(): string {
+    try {
+        const canvas = document.createElement("canvas");
+        const gl = (canvas.getContext("webgl2") ||
+            canvas.getContext("webgl")) as WebGLRenderingContext | null;
+        if (!gl) return "none";
+        const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+        const name = dbg
+            ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
+            : "";
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        return name;
+    } catch {
+        return "none";
+    }
+}
 
-    private water: THREE.Mesh;
-    private waterUniforms: {
+export function detectQuality(): Quality {
+    const name = probeRendererName();
+    if (name === "none") return "static";
+    // SwiftShader / llvmpipe = software rasteriser (Lighthouse, PSI, VMs, remote desktops)
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name))
+        return "static";
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const cores = navigator.hardwareConcurrency ?? 8;
+    const saveData =
+        (navigator as unknown as { connection?: { saveData?: boolean } })
+            .connection?.saveData === true;
+    if (coarse || cores <= 4 || saveData) return "lite";
+    return "full";
+}
+
+interface Rig {
+    renderer: THREE.WebGLRenderer;
+    composer: EffectComposer | null;
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    fog: THREE.FogExp2;
+    keyLight: THREE.DirectionalLight;
+    cursorLight: THREE.PointLight;
+    water: THREE.Mesh;
+    uniforms: {
         uTime: { value: number };
         uAmplitude: { value: number };
         uDeepColor: { value: THREE.Color };
         uAccentColor: { value: THREE.Color };
         uOpacity: { value: number };
     };
+}
 
-    private keyLight: THREE.DirectionalLight;
-    private fog: THREE.FogExp2;
+export class TideStage {
+    readonly watchGroup = new THREE.Group();
+    readonly ready: Promise<void>;
+    readonly quality: Quality;
 
-    private cursorLight: THREE.PointLight;
+    private host: HTMLElement;
+    private rig: Rig | null = null;
+    private clock = new THREE.Clock();
+    private raf = 0;
+    private lastFrame = 0;
+    private frameMs = 1000 / 60;
+
     private pointer = new THREE.Vector2();
     private pointerTarget = new THREE.Vector2();
 
@@ -115,10 +155,148 @@ export class TideStage {
     private reducedMotion: boolean;
 
     private deepColorAbove = new THREE.Color("#205674");
-    private fogAbove = new THREE.Color("#080e17");
-    private fogBelow = new THREE.Color("#080e17");
+    private fogColor = new THREE.Color("#080e17");
     private lightAbove = new THREE.Color("#ffffff");
     private lightBelow = new THREE.Color("#47bac9");
+
+    constructor(host: HTMLElement, quality: Quality = detectQuality()) {
+        this.host = host;
+        this.quality = quality;
+        this.reducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        ).matches;
+
+        if (quality === "static") {
+            // No GPU (or software GL): never build a WebGL pipeline. CSS backdrop takes over.
+            host.classList.add("is-static");
+            setModelLoad({ ratio: 1, done: true });
+            this.ready = Promise.resolve();
+            return;
+        }
+
+        this.frameMs = quality === "full" ? 1000 / 60 : 1000 / 30;
+        this.rig = this.buildRig(host, quality);
+
+        window.addEventListener("pointermove", this.onPointerMove, {
+            passive: true,
+        });
+        window.addEventListener("resize", this.onResize);
+
+        this.ready = this.loadWatch("/models/dive-watch-opt.glb");
+        this.ready.catch(() => {});
+    }
+
+    private buildRig(host: HTMLElement, quality: Quality): Rig {
+        const full = quality === "full";
+
+        const renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: false,
+            powerPreference: "high-performance",
+        });
+        renderer.setPixelRatio(
+            full ? Math.min(window.devicePixelRatio, 1.5) : 1,
+        );
+        renderer.setSize(
+            host.clientWidth || window.innerWidth,
+            host.clientHeight || window.innerHeight,
+        );
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.setClearColor(0x000000, 0);
+        host.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const fog = new THREE.FogExp2(this.fogColor.getHex(), 0.025);
+        scene.fog = fog;
+
+        const camera = new THREE.PerspectiveCamera(
+            35,
+            (host.clientWidth || window.innerWidth) /
+                (host.clientHeight || window.innerHeight),
+            0.1,
+            100,
+        );
+        camera.position.set(0, 0.8, 8.5);
+
+        let composer: EffectComposer | null = null;
+        if (full) {
+            composer = new EffectComposer(renderer);
+            composer.renderTarget1.samples = 2;
+            composer.renderTarget2.samples = 2;
+            composer.addPass(new RenderPass(scene, camera));
+            composer.addPass(
+                new UnrealBloomPass(
+                    new THREE.Vector2(1, 1),
+                    0.0015,
+                    0.05,
+                    0.15,
+                ),
+            );
+            composer.addPass(new OutputPass());
+        }
+
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(
+            new RoomEnvironment(),
+            0.04,
+        ).texture;
+        scene.environmentIntensity = 0.7;
+        pmrem.dispose();
+
+        scene.add(new THREE.HemisphereLight(0xe2f8fc, 0x193235, 0.8));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+        keyLight.position.set(4, 6, 5);
+        scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x47bac9, 2.0);
+        rimLight.position.set(-5, 2, -4);
+        scene.add(rimLight);
+
+        const cursorLight = new THREE.PointLight(0x6f7a80, 10, 14, 2);
+        cursorLight.position.set(0, 1.6, 9.5);
+        scene.add(cursorLight);
+
+        scene.add(this.watchGroup);
+
+        const segments = full ? 64 : 40;
+        const waterGeo = new THREE.PlaneGeometry(50, 50, segments, segments);
+        waterGeo.rotateX(-Math.PI / 2);
+
+        const uniforms = {
+            uTime: { value: 0 },
+            uAmplitude: { value: 1 },
+            uDeepColor: { value: this.deepColorAbove.clone() },
+            uAccentColor: { value: new THREE.Color("#47bac9") },
+            uOpacity: { value: 0.72 },
+        };
+
+        const waterMat = new THREE.ShaderMaterial({
+            vertexShader,
+            fragmentShader,
+            uniforms,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+        });
+
+        const water = new THREE.Mesh(waterGeo, waterMat);
+        water.position.y = this.currentWaterY;
+        scene.add(water);
+
+        return {
+            renderer,
+            composer,
+            scene,
+            camera,
+            fog,
+            keyLight,
+            cursorLight,
+            water,
+            uniforms,
+        };
+    }
 
     private async loadWatch(url: string) {
         const loader = new GLTFLoader();
@@ -131,7 +309,6 @@ export class TideStage {
                     resolve,
                     (ev) => {
                         const total = ev.lengthComputable ? ev.total : 0;
-                        // gzip/brotli: total may be the compressed size, so clamp
                         const ratio =
                             total > 0 ? Math.min(ev.loaded / total, 1) : null;
                         setModelLoad({
@@ -165,122 +342,22 @@ export class TideStage {
         }
     }
 
-    constructor(host: HTMLElement) {
-        this.host = host;
-        this.reducedMotion = window.matchMedia(
-            "(prefers-reduced-motion: reduce)",
-        ).matches;
-
-        this.renderer = new THREE.WebGLRenderer({
-            antialias: true,
-            alpha: false,
-        });
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer.setSize(
-            host.clientWidth || window.innerWidth,
-            host.clientHeight || window.innerHeight,
-        );
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = 1.15;
-        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-        this.renderer.setClearColor(0x000000, 0);
-        host.appendChild(this.renderer.domElement);
-
-        this.scene = new THREE.Scene();
-        this.fog = new THREE.FogExp2(this.fogAbove.getHex(), 0.025);
-        this.scene.fog = this.fog;
-
-        this.camera = new THREE.PerspectiveCamera(
-            35,
-            (host.clientWidth || window.innerWidth) /
-                (host.clientHeight || window.innerHeight),
-            0.1,
-            100,
-        );
-        this.camera.position.set(0, 0.8, 8.5);
-
-        // ---- post-processing: subtle HDR bloom ----
-        this.composer = new EffectComposer(this.renderer);
-
-        // WebGLRenderer's antialias doesn't apply to off-screen render targets,
-        // so keep MSAA on both composer buffers
-        this.composer.renderTarget1.samples = 4;
-        this.composer.renderTarget2.samples = 4;
-
-        this.composer.addPass(new RenderPass(this.scene, this.camera));
-
-        const lowPower = window.matchMedia("(pointer: coarse)").matches;
-        if (!lowPower) {
-            this.composer.addPass(
-                new UnrealBloomPass(
-                    new THREE.Vector2(1, 1), // real size set by setSize()
-                    0.0015, // strength — keep this low for "subtle"
-                    0.05, // radius
-                    0.15, // threshold: only HDR highlights (speculars) bloom
-                ),
-            );
-        }
-
-        // OutputPass applies renderer.toneMapping (ACES) + exposure + sRGB,
-        // so colour stays identical to the direct render
-        this.composer.addPass(new OutputPass());
-        // ----------------------------------
-
-        const pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.scene.environment = pmrem.fromScene(
-            new RoomEnvironment(),
-            0.04,
-        ).texture;
-        this.scene.environmentIntensity = 0.7;
-        pmrem.dispose();
-
-        this.scene.add(new THREE.HemisphereLight(0xe2f8fc, 0x193235, 0.8));
-        this.keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
-        this.keyLight.position.set(4, 6, 5);
-        this.scene.add(this.keyLight);
-
-        const rimLight = new THREE.DirectionalLight(0x47bac9, 2.0);
-        rimLight.position.set(-5, 2, -4);
-        this.scene.add(rimLight);
-
-        this.cursorLight = new THREE.PointLight(0x6f7a80, 10, 14, 2);
-        this.cursorLight.position.set(0, 1.6, 9.5);
-        this.scene.add(this.cursorLight);
-        window.addEventListener("pointermove", this.onPointerMove, {
-            passive: true,
-        });
-
-        this.scene.add(this.watchGroup);
-        this.ready = this.loadWatch("/models/dive-watch-opt.glb");
-        // loadWatch reports failure through setModelLoad; swallow the rejection here so
-        // the fire-and-forget call never triggers "Unhandled promise rejection"
-        this.ready.catch(() => {});
-
-        const waterGeo = new THREE.PlaneGeometry(50, 50, 140, 140);
-        waterGeo.rotateX(-Math.PI / 2);
-
-        this.waterUniforms = {
-            uTime: { value: 0 },
-            uAmplitude: { value: 1 },
-            uDeepColor: { value: this.deepColorAbove.clone() },
-            uAccentColor: { value: new THREE.Color("#47bac9") },
-            uOpacity: { value: 0.72 },
+    /** Start the frame-gated render loop (no-op on the static tier). */
+    start() {
+        if (!this.rig || this.raf) return;
+        const loop = (now: number) => {
+            this.raf = requestAnimationFrame(loop);
+            if (document.hidden) return;
+            if (now - this.lastFrame < this.frameMs) return;
+            this.lastFrame = now;
+            this.render();
         };
+        this.raf = requestAnimationFrame(loop);
+    }
 
-        const waterMat = new THREE.ShaderMaterial({
-            vertexShader,
-            fragmentShader,
-            uniforms: this.waterUniforms,
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-        });
-
-        this.water = new THREE.Mesh(waterGeo, waterMat);
-        this.water.position.y = this.currentWaterY;
-        this.scene.add(this.water);
-
-        window.addEventListener("resize", this.onResize);
+    stop() {
+        if (this.raf) cancelAnimationFrame(this.raf);
+        this.raf = 0;
     }
 
     setScrollProgress(p: number) {
@@ -291,10 +368,13 @@ export class TideStage {
     }
 
     render() {
+        const rig = this.rig;
+        if (!rig) return;
+
         const dt = Math.min(this.clock.getDelta(), 0.05);
         const t = this.clock.elapsedTime;
 
-        this.waterUniforms.uTime.value = t;
+        rig.uniforms.uTime.value = t;
 
         const damp = this.reducedMotion ? 1 : 1 - Math.exp(-4.5 * dt);
 
@@ -303,7 +383,7 @@ export class TideStage {
             this.reducedMotion ? 1 : 1 - Math.exp(-3 * dt),
         );
         const drift = this.reducedMotion ? 0 : 1;
-        this.cursorLight.position.set(
+        rig.cursorLight.position.set(
             this.pointer.x * 5.5 + Math.sin(t * 0.35) * 0.7 * drift,
             1.6 - this.pointer.y * 3.4 + Math.cos(t * 0.27) * 0.45 * drift,
             4.5 + this.pointer.x * 1.2,
@@ -313,41 +393,39 @@ export class TideStage {
         this.currentRotY += (this.targetRotY - this.currentRotY) * damp;
         this.currentCamY += (this.targetCamY - this.currentCamY) * damp;
 
-        this.water.position.y = this.currentWaterY;
+        rig.water.position.y = this.currentWaterY;
         this.watchGroup.rotation.y = this.currentRotY + this.extraRotY;
         this.watchGroup.position.y =
             Math.sin(t * 0.8) * (this.reducedMotion ? 0 : 0.04);
 
-        this.camera.position.y = this.currentCamY;
-        this.camera.lookAt(0, 0, 0);
+        rig.camera.position.y = this.currentCamY;
+        rig.camera.lookAt(0, 0, 0);
 
         const submerge = THREE.MathUtils.clamp(
             (this.currentWaterY - 0.1) / 1.4,
             0,
             1,
         );
-        this.fog.density = THREE.MathUtils.lerp(0.02, 0.11, submerge);
-        this.fog.color.copy(this.fogAbove).lerp(this.fogBelow, submerge);
-        this.keyLight.intensity = THREE.MathUtils.lerp(3.2, 1.3, submerge);
-        this.keyLight.color
+        rig.fog.density = THREE.MathUtils.lerp(0.02, 0.11, submerge);
+        rig.fog.color.copy(this.fogColor);
+        rig.keyLight.intensity = THREE.MathUtils.lerp(3.2, 1.3, submerge);
+        rig.keyLight.color
             .copy(this.lightAbove)
             .lerp(this.lightBelow, submerge);
-        this.waterUniforms.uAmplitude.value = THREE.MathUtils.lerp(
-            1,
-            0.45,
-            submerge,
-        );
+        rig.uniforms.uAmplitude.value = THREE.MathUtils.lerp(1, 0.45, submerge);
 
-        // this.renderer.render(this.scene, this.camera);
-        this.composer.render();
+        if (rig.composer) rig.composer.render();
+        else rig.renderer.render(rig.scene, rig.camera);
     }
 
     private onResize = () => {
+        const rig = this.rig;
+        if (!rig) return;
         const w = this.host.clientWidth || window.innerWidth;
         const h = this.host.clientHeight || window.innerHeight;
-        this.camera.aspect = w / h;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(w, h);
-        this.composer.setSize(w, h);
+        rig.camera.aspect = w / h;
+        rig.camera.updateProjectionMatrix();
+        rig.renderer.setSize(w, h);
+        rig.composer?.setSize(w, h);
     };
 }

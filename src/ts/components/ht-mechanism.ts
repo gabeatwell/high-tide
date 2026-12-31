@@ -34,17 +34,35 @@ export class HtMechanism extends HTMLElement {
         const reserve = this.querySelector(".js-reserve")!;
         const stateEl = this.querySelector(".js-state")!;
 
+        let lastP = "",
+            lastR = "",
+            lastS = "";
         this.unsub = onTide((t) => {
-            pressure.textContent = (0.08 + t.level * 0.54).toFixed(2);
-            reserve.textContent = String(
-                Math.round(20 + t.progress * 80),
-            ).padStart(2, "0");
-            stateEl.textContent =
+            const pv = (0.08 + t.level * 0.54).toFixed(2);
+            if (pv !== lastP) {
+                lastP = pv;
+                pressure.textContent = pv;
+            }
+
+            const rv = String(Math.round(20 + t.progress * 80)).padStart(
+                2,
+                "0",
+            );
+            if (rv !== lastR) {
+                lastR = rv;
+                reserve.textContent = rv;
+            }
+
+            const sv =
                 t.progress < 0.46
                     ? "FLOODING"
                     : t.progress < 0.54
                       ? "HIGH WATER"
                       : "EBBING";
+            if (sv !== lastS) {
+                lastS = sv;
+                stateEl.textContent = sv;
+            }
         });
 
         this.querySelectorAll<HTMLElement>(".panel").forEach((panel) => {

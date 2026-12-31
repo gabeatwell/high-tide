@@ -30,10 +30,14 @@ export class HtDepthRail extends HTMLElement {
         const cursor = this.querySelector<HTMLElement>(".depth-cursor")!;
         const readout = this.querySelector<HTMLElement>(".depth-readout")!;
 
+        let last = "";
         this.unsub = onTide((t) => {
+            const text = `-${t.depthM.toFixed(2)}m`;
+            if (text === last) return;
+            last = text;
             const pct = Math.min(Math.max(t.depthM / MAX_DEPTH_M, 0), 1) * 100;
             cursor.style.top = `${pct.toFixed(2)}%`;
-            readout.textContent = `-${t.depthM.toFixed(2)}m`;
+            readout.textContent = text;
         });
     }
 

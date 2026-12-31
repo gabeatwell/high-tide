@@ -26,8 +26,12 @@ export class HtHero extends HTMLElement {
             </section>`;
 
         const hudVal = this.querySelector(".js-tide-val")!;
+        let last = "";
         this.unsub = onTide((t) => {
-            hudVal.textContent = `${t.depthM.toFixed(2)} m`;
+            const next = `${t.depthM.toFixed(2)} m`;
+            if (next === last) return;
+            last = next;
+            hudVal.textContent = next;
         });
 
         const targets = this.querySelectorAll(
@@ -37,30 +41,19 @@ export class HtHero extends HTMLElement {
             "(prefers-reduced-motion: reduce)",
         ).matches;
 
-        const play = () => {
-            if (reducedMotion) {
-                gsap.set(targets, { autoAlpha: 1, y: 0 });
-                return;
-            }
+        if (reducedMotion) return;
+
+        // transform-only entrance: the h1 stays visible so it can be the LCP element
+        gsap.set(targets, { y: 40 });
+        this.onReveal = () => {
             gsap.to(targets, {
                 y: 0,
-                autoAlpha: 1,
                 duration: 1.2,
                 stagger: 0.12,
                 ease: "power3.out",
             });
         };
-
-        if (reducedMotion) {
-            play();
-            return;
-        }
-
-        // hidden immediately so nothing flashes before the preloader clears
-        gsap.set(targets, { y: 40, autoAlpha: 0 });
-
-        this.onReveal = play;
-        window.addEventListener("ht:reveal", play, { once: true });
+        window.addEventListener("ht:reveal", this.onReveal, { once: true });
     }
 
     disconnectedCallback() {
