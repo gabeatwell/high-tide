@@ -1,4 +1,7 @@
-import type { TideStage } from "../three/stage";
+import type { StageLike } from "../lib/stage-contract";
+import { detectQuality } from "../lib/quality";
+import { createStaticStage } from "../lib/static-stage";
+import { setModelLoad } from "../lib/model";
 
 function firstPaint(): Promise<void> {
     return new Promise((resolve) => {
@@ -18,17 +21,23 @@ function firstPaint(): Promise<void> {
 }
 
 export class HtStage extends HTMLElement {
-    private stage?: TideStage;
-    private booting?: Promise<TideStage>;
+    private booting?: Promise<StageLike>;
 
     /** Resolves once the (dynamically imported) stage exists. */
-    getStage(): Promise<TideStage> {
+    getStage(): Promise<StageLike> {
         if (!this.booting) {
             this.booting = (async () => {
-                await firstPaint(); // let the hero text paint before WebGL starts
+                await firstPaint(); // let the hero text paint before anything heavy
+
+                // Decide BEFORE importing three: software GL never downloads it
+                if (detectQuality() === "static") {
+                    this.classList.add("is-static");
+                    setModelLoad({ ratio: 1, done: true });
+                    return createStaticStage();
+                }
+
                 const { TideStage } = await import("../three/stage");
-                if (!this.stage) this.stage = new TideStage(this);
-                return this.stage;
+                return new TideStage(this);
             })();
         }
         return this.booting;

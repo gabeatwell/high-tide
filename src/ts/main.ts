@@ -13,17 +13,17 @@ import "./components/ht-footer";
 import { setTideProgress } from "./lib/tide";
 import { lenis } from "./lib/scroll";
 import type { HtStage } from "./components/ht-stage";
-import type { TideStage } from "./three/stage";
+import type { StageLike } from "./lib/stage-contract";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const host = document.querySelector<HtStage>("ht-stage")!;
 const stageReady = host.getStage();
 
-let stage: TideStage | undefined;
+let stage: StageLike | undefined;
 let revealed = false;
 
-const popInModel = (s: TideStage) => {
+const popInModel = (s: StageLike) => {
     const { children } = s.watchGroup;
     const model = children[children.length - 1];
     if (!model) return;
